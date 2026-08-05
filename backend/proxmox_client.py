@@ -44,6 +44,35 @@ class ProxmoxClient:
     def get_node_network(self, node: str) -> List[Dict]:
         return self._request('GET', f'/nodes/{node}/network')
 
+    def get_node_pci(self, node: str) -> List[Dict]:
+        """ホストのPCIデバイス一覧。パススルー先の解決に使う"""
+        try:
+            return self._request('GET', f'/nodes/{node}/hardware/pci')
+        except Exception as e:
+            logger.warning(f"PCI hardware list not available for {node}: {e}")
+            return []
+
+    def get_rrddata(self, node: str, vmid: int, vm_type: str = 'lxc',
+                    timeframe: str = 'hour') -> List[Dict]:
+        """ゲストの時系列。netin/netout は bytes/sec。
+        ⚠ PCIパススルーされたNICはProxmoxから見えないため、vyos の netin/netout は
+           net0(vmbr0側)のトラフィックだけを表す＝trunk リンクの実測そのものになる。"""
+        try:
+            return self._request('GET', f'/nodes/{node}/{vm_type}/{vmid}/rrddata',
+                                 {'timeframe': timeframe}, timeout=15)
+        except Exception as e:
+            logger.warning(f"rrddata unavailable for {vm_type}/{vmid}: {e}")
+            return []
+
+    def get_netstat(self, node: str) -> List[Dict]:
+        """ゲストNIC単位の累積バイトカウンタ [{vmid, dev, in, out}, ...]。
+        rrddata と違い NIC ごとに分かれているので、複数NICのゲストを分離できる。"""
+        try:
+            return self._request('GET', f'/nodes/{node}/netstat', timeout=15)
+        except Exception as e:
+            logger.warning(f"netstat unavailable for {node}: {e}")
+            return []
+
     def get_vms(self, node: str) -> List[Dict]:
         qemu_vms = self._request('GET', f'/nodes/{node}/qemu')
         lxc_containers = self._request('GET', f'/nodes/{node}/lxc')

@@ -16,7 +16,9 @@ function App() {
   // Filters
   const [hideStoppedVMs, setHideStoppedVMs] = useState(true);
   const [hideHostsEdges, setHideHostsEdges] = useState(true);
-  const [hidePhysicalNode, setHidePhysicalNode] = useState(true);
+  const [hidePhysicalNode, setHidePhysicalNode] = useState(false);
+  const [showInterfaces, setShowInterfaces] = useState(true);
+  const [showPci, setShowPci] = useState(true);
 
   const fetchTopology = useCallback(async () => {
     try {
@@ -26,7 +28,9 @@ function App() {
       const params = new URLSearchParams({
         hide_stopped: hideStoppedVMs.toString(),
         hide_hosts_edges: hideHostsEdges.toString(),
-        hide_physical_node: hidePhysicalNode.toString()
+        hide_physical_node: hidePhysicalNode.toString(),
+        show_interfaces: showInterfaces.toString(),
+        show_pci: showPci.toString()
       });
 
       const response = await axios.get(`${API_BASE_URL}/api/topology?${params}`);
@@ -38,7 +42,7 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [hideStoppedVMs, hideHostsEdges, hidePhysicalNode]);
+  }, [hideStoppedVMs, hideHostsEdges, hidePhysicalNode, showInterfaces, showPci]);
 
   // Refetch on filter change
   useEffect(() => { fetchTopology(); }, [fetchTopology]);
@@ -80,6 +84,16 @@ function App() {
               <input type="checkbox" checked={hidePhysicalNode}
                 onChange={(e) => setHidePhysicalNode(e.target.checked)} />
               <span>Hide physical node</span>
+            </label>
+            <label className="toggle-control">
+              <input type="checkbox" checked={showInterfaces}
+                onChange={(e) => setShowInterfaces(e.target.checked)} />
+              <span>物理IF/ブリッジ</span>
+            </label>
+            <label className="toggle-control">
+              <input type="checkbox" checked={showPci}
+                onChange={(e) => setShowPci(e.target.checked)} />
+              <span>PCIパススルー</span>
             </label>
           </div>
 

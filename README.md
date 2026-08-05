@@ -139,6 +139,52 @@ Accessible via Nginx at `http://localhost/api/*`:
 | `GET /api/nodes/<node>/vms` | VMs and containers on a node |
 | `GET /api/config` | Current configuration |
 
+### Aggregation & integration endpoints (optional)
+
+When the corresponding environment variables are set (see below), the backend also acts as an
+aggregation hub for other monitoring tools. Without them it behaves exactly like the original
+visualizer — every integration is opt-in.
+
+| Endpoint | Requires | Description |
+|---|---|---|
+| `GET /api/topology/unified` | NetBox | Physical (NetBox) + virtual (Proxmox) merged topology as a Shumoku-compatible NetworkGraph |
+| `GET /api/metrics/links` | Zabbix | Live per-link traffic (bps) merged from Zabbix interface stats and Proxmox rrddata/netstat |
+| `GET /api/summary` | — | One-shot venue summary (traffic, problems, Wi-Fi clients, guest count) |
+| `GET /api/ipam` | NetBox | IP address ledger for dashboard tables |
+| `GET /api/uptime` | Kener | Uptime/latency of all monitors, shaped for dashboard widgets |
+| `GET /api/akvorado` | akvorado | NetFlow breakdown: flow rate, top talkers, per-country / per-AS (with flags, percentages, colors) |
+| `GET /api/logs` | VictoriaLogs | Log volume sparkline, severity counts, top senders, silent-source detection |
+| `GET/POST /api/netbox-sync` | NetBox | Last auto-sync result / trigger an immediate sync |
+
+### Auto-sync pipeline (Proxmox → NetBox → Kener)
+
+With NetBox (and optionally Kener) configured, a background thread keeps external systems in
+sync with reality:
+
+- Every 60 s the backend fingerprints the Proxmox guest configuration (SHA-256 of VMIDs,
+  names, specs and NICs) and runs a differential sync **only when something changed**
+  (typical propagation ≤ 1 min); a full reconciliation runs every 30 min as a safety net
+- New guests are created in NetBox (VM + interfaces + IPs); IP changes are followed
+  (re-assign + delete of the stale address); vCPU/memory changes are patched
+- Deleted guests are removed **only** when they carry the sync signature
+  (`VM <id>` / `LXC <id>` description) — manually created records are never touched
+- With Kener configured, guests with a static IP automatically get a PING monitor
+  (tag `auto-<name>`), updated on IP change and deleted when the guest disappears
+
+### Environment variables (all optional)
+
+| Variable | Purpose |
+|---|---|
+| `NETBOX_URL`, `NETBOX_TOKEN` | Enable unified topology, IPAM ledger and auto-sync |
+| `ZABBIX_URL`, `ZABBIX_TOKEN` | Enable live link metrics and problem counts |
+| `KENER_URL`, `KENER_API_KEY` | Enable uptime aggregation and monitor auto-registration |
+| `AKVORADO_URL` | Enable NetFlow aggregation endpoint |
+| `VLOGS_URL` | Enable VictoriaLogs aggregation endpoint |
+| `NETBOX_SYNC_POLL` | Fingerprint poll interval in seconds (default 60) |
+| `HC_PING_SYNC` | Healthchecks ping URL — the sync loop pings it every cycle (dead man's switch) |
+| `PVE_HOST_NAME` | Proxmox node name used by the sync/metrics code |
+| `CACHE_TTL` | Topology cache TTL in seconds (default 30, with warm-up and background refresh) |
+
 ## Graph Legend
 
 | Color | Shape | Resource Type |
